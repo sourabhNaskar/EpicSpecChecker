@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>Epic Spec Checker</title>
+<style>
+  :root { --bg:#111318; --card:#1b1e26; --line:#2a2e39; --txt:#e8eaf0; --dim:#8b91a1; --acc:#4f8cff; --ok:#3ecf8e; --warn:#f5b942; --bad:#ef5b5b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.5 "Segoe UI",system-ui,sans-serif; background:var(--bg); color:var(--txt); }
+  header { display:flex; justify-content:space-between; align-items:center; padding:14px 22px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:17px; margin:0; font-weight:600; }
+  main { display:grid; grid-template-columns:340px 1fr; gap:18px; padding:18px 22px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:18px; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); margin:0 0 10px; font-weight:600; }
+  input { width:100%; padding:8px 10px; background:#0f1116; border:1px solid var(--line); border-radius:6px; color:var(--txt); font:inherit; }
+  input:focus { outline:1px solid var(--acc); }
+  label { display:block; font-size:12px; color:var(--dim); margin:8px 0 3px; }
+  button { background:var(--acc); color:#fff; border:0; padding:8px 14px; border-radius:6px; cursor:pointer; font:inherit; font-weight:600; }
+  button.ghost { background:transparent; border:1px solid var(--line); color:var(--txt); font-weight:500; }
+  button:disabled { opacity:.5; cursor:wait; }
+  .row { display:flex; gap:8px; }
+  .results div { padding:8px 10px; border-radius:6px; cursor:pointer; }
+  .results div:hover { background:#232733; }
+  .msg { color:var(--dim); font-size:13px; margin-top:8px; }
+  .err { color:var(--bad); }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; font-size:13px; }
+  th { color:var(--dim); font-weight:600; }
+  td:first-child { color:var(--dim); width:110px; }
+  .badge { display:inline-block; padding:3px 10px; border-radius:99px; font-weight:700; font-size:13px; }
+  .b-ok { background:#173b2b; color:var(--ok); } .b-warn { background:#40331a; color:var(--warn); } .b-bad { background:#401d1d; color:var(--bad); }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; }
+  .d-ok { background:var(--ok); } .d-warn { background:var(--warn); } .d-fail { background:var(--bad); }
+  ul { margin:6px 0 0 18px; padding:0; }
+  dialog { background:var(--card); color:var(--txt); border:1px solid var(--line); border-radius:10px; width:380px; }
+  dialog::backdrop { background:rgba(0,0,0,.6); }
+  .hidden { display:none !important; }
+  .keystate { padding:7px 10px; border-radius:6px; background:#0f1116; border:1px solid var(--line); font-size:13px; }
+  .keystate.ok { color:var(--ok); border-color:#245c43; } .keystate.no { color:var(--warn); } .keystate.bad { color:var(--bad); border-color:#6b2b2b; }
+  .fixbtn { margin-top:6px; padding:4px 10px; font-size:12px; }
+  .fixline { margin-top:4px; color:#cfd6e6; }
+  .didyou { color:var(--warn); } .didyou strong { text-decoration:underline; }
+  .headline { border-radius:10px; padding:12px 14px; margin-bottom:10px; border:1px solid var(--line); }
+  .headline .ht { font-size:16px; font-weight:700; margin-bottom:4px; }
+  .headline div:not(.ht) { display:flex; justify-content:space-between; gap:12px; font-size:13px; padding:2px 0; } .headline span { color:var(--dim); }
+  .h-yes { background:#12271e; border-color:#245c43; } .h-yes .ht { color:var(--ok); }
+  .h-barely { background:#2b2412; border-color:#6b5520; } .h-barely .ht { color:var(--warn); }
+  .h-no { background:#2b1616; border-color:#6b2b2b; } .h-no .ht { color:var(--bad); }
+  .src { font-size:11px; color:var(--dim); border:1px solid var(--line); border-radius:99px; padding:0 7px; margin-left:6px; }
+  .d-info { background:#8b91a1; }
+  .hot { color:var(--bad); font-weight:600; } .warm { color:var(--warn); font-weight:600; } .cool { color:var(--ok); font-weight:600; }
+  #gmBtn { font-size:16px; padding:12px 22px; } #gmBtn.on { background:var(--ok); color:#06210f; }
+  .find { padding:8px 0; border-bottom:1px solid var(--line); } .find small { color:var(--dim); display:block; }
+  svg.chart { width:100%; height:130px; background:#0f1116; border:1px solid var(--line); border-radius:6px; }
+  input[type=checkbox] { width:auto; }
+  label.chk { display:flex; gap:8px; align-items:center; color:var(--txt); font-size:13px; margin:10px 0 0; }
+  .banner { background:#17263f; border:1px solid #28406b; color:#bcd3ff; padding:8px 10px; border-radius:6px; margin-bottom:10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Epic Spec Checker</h1>
+  <button class="ghost" id="tabGames">Games</button><button class="ghost" id="tabClean">Cleaner</button><button class="ghost" id="tabHealth">Health</button><button class="ghost" id="tabGame">Game Mode</button><button class="ghost" id="tabUpdates">Updates</button>
+  <span id="status" class="msg" style="margin:0"></span>
+  <button class="ghost" id="btnSettings">Settings</button>
+</header>
+<main id="viewGames">
+  <section>
+    <div class="card">
+      <h2>1. Find a game</h2>
+      <div class="row"><input id="q" placeholder="Game name, e.g. Cyberpunk"><button id="btnSearch">Search</button></div>
+      <div class="results" id="results"></div>
+      <div class="msg" id="searchMsg"></div>
+      <label>Or paste an Epic or Steam store link</label>
+      <div class="row"><input id="link" placeholder="https://store.epicgames.com/.../p/... or https://store.steampowered.com/app/..."><button class="ghost" id="btnLink">Load</button></div>
+    </div>
+    <div class="card">
+      <h2>2. Your PC</h2>
+      <label>CPU</label><input id="cpu">
+      <label>GPU</label><input id="gpu">
+      <div class="row">
+        <div><label>VRAM (GB)</label><input id="vram" type="number" min="0"></div>
+        <div><label>RAM (GB)</label><input id="ram" type="number" min="0"></div>
+        <div><label>Free disk (GB)</label><input id="disk" type="number" min="0"></div>
+      </div>
+      <label>OS</label><input id="os">
+      <div class="row" style="margin-top:10px"><button class="ghost" id="btnDetect">Re-detect my PC</button></div>
+    </div>
+  </section>
+  <section>
+    <div class="card" id="reqCard">
+      <h2>3. Requirements</h2>
+      <div id="autoBanner" class="banner hidden"></div>
+      <div id="reqNote" class="msg" style="margin:0 0 6px"></div>
+      <div id="reqEmpty" class="msg">Search for a game to see its requirements.</div>
+      <div id="reqBox" class="hidden">
+        <div class="row" style="justify-content:space-between;align-items:center">
+          <strong id="gameTitle" style="font-size:16px"></strong>
+          <button class="ghost" id="btnStore">Open on Epic</button>
+        </div>
+        <table style="margin-top:8px"><thead><tr><th></th><th>Minimum</th><th>Recommended</th></tr></thead><tbody id="reqRows"></tbody></table>
+        <div class="row" style="margin-top:14px"><button id="btnCheck">Check my PC</button></div>
+      </div>
+    </div>
+    <div class="card hidden" id="resCard">
+      <h2>4. Result</h2>
+      <div id="resBox"></div>
+    </div>
+  </section>
+</main>
+
+<main id="viewClean" class="hidden" style="display:block;max-width:920px">
+  <div class="card">
+    <h2>Cleaner</h2>
+    <div class="row" style="align-items:center">
+      <button id="btnScan">Scan</button>
+      <span id="adminState" class="msg" style="margin:0"></span>
+      <button class="ghost hidden" id="btnAdmin">Relaunch as administrator</button>
+    </div>
+    <div class="msg">Only known junk folders are touched. Files changed in the last hour are skipped. Deleted files do not go to the Recycle Bin. Close your browser first for best results.</div>
+    <div id="scanBox"></div>
+    <div class="row" style="margin-top:12px"><button id="btnClean" class="hidden">Clean selected</button></div>
+    <div id="cleanRes" style="margin-top:12px"></div>
+  </div>
+  <div class="card">
+    <h2>Optimise</h2>
+    <div class="row" style="flex-wrap:wrap">
+      <button class="ghost" id="btnStartup">Open Startup apps</button>
+      <button class="ghost" id="btnHigh">Power plan: High performance</button>
+      <button class="ghost" id="btnBal">Power plan: Balanced</button>
+    </div>
+    <div class="msg" id="optMsg">Turn off startup apps you do not need to speed up boot. Cleaning junk frees space but does not raise FPS.</div>
+  </div>
+</main>
+
+<main id="viewHealth" class="hidden" style="display:block;max-width:980px">
+  <div class="card">
+    <h2>Live sensors</h2>
+    <div id="sensorBox" class="msg">Reading sensors...</div>
+    <div id="sensorHelp"></div>
+  </div>
+  <div class="card">
+    <h2>Drives and battery</h2>
+    <div id="driveBox" class="msg">Reading...</div>
+    <div id="batBox"></div>
+    <div class="row" style="margin-top:8px"><button class="ghost" id="btnDrives">Refresh</button></div>
+  </div>
+  <div class="card">
+    <h2>Health check</h2>
+    <button id="btnHealth">Check my PC for problems</button>
+    <div id="healthBox" style="margin-top:10px"></div>
+  </div>
+  <div class="card">
+    <h2>Tests</h2>
+    <div class="row" style="flex-wrap:wrap">
+      <button class="ghost" id="tCpu">CPU stress (30 s)</button>
+      <button class="ghost" id="tGpu">GPU test (20 s)</button>
+      <button class="ghost" id="tDisk">Disk speed</button>
+      <button class="ghost" id="tRam">RAM test</button>
+      <button class="ghost" id="tMem">Windows memory check</button>
+      <button class="ghost hidden" id="tStop" style="border-color:var(--bad);color:var(--bad)">Stop test</button>
+    </div>
+    <div class="msg">Stress tests push your PC to its limit. Save your work first. They stop by themselves if the CPU or GPU gets too hot (needs a temperature sensor).</div>
+    <div id="testBox" style="margin-top:10px"></div>
+  </div>
+</main>
+
+<main id="viewGame" class="hidden" style="display:block;max-width:920px">
+  <div class="card">
+    <h2>Game Mode</h2>
+    <div class="row" style="align-items:center">
+      <button id="gmBtn">Turn Game Mode ON</button>
+      <span id="gmState" class="msg" style="margin:0"></span>
+    </div>
+    <ul style="margin-top:12px">
+      <li>Power plan: maximum performance (Ultimate or High)</li>
+      <li>Windows Game Mode: on</li>
+      <li>Xbox Game Bar background recording: off</li>
+      <li>Pop-up notifications: muted</li>
+      <li>Games from Steam, Epic, GOG and others: set to High priority automatically</li>
+    </ul>
+    <label class="chk"><input type="checkbox" id="gmBoost"> Give detected games High priority automatically</label>
+    <div class="msg">Every setting is saved first and put back when you turn Game Mode off. It stays on until you turn it off, even if you close this app. Plug in your laptop before gaming.</div>
+    <div id="gmResult"></div>
+  </div>
+  <div class="card">
+    <h2>Close apps to free memory</h2>
+    <div id="gmApps" class="msg">Click Refresh to list open apps.</div>
+    <div class="row" style="margin-top:8px"><button class="ghost" id="gmRefresh">Refresh list</button><button class="hidden" id="gmClose">Close selected</button></div>
+    <div class="msg">Closes apps like clicking X, so they can ask you to save. Game launchers, anti-virus and Windows parts are never listed.</div>
+    <div id="gmCloseRes"></div>
+  </div>
+</main>
+
+<main id="viewUpdates" class="hidden" style="display:block;max-width:920px">
+  <div class="card">
+    <h2>Windows</h2>
+    <div class="row" style="align-items:center"><button id="uWin">Check for Windows updates</button>
+      <button class="ghost" id="uWinOpen">Open Windows Update</button></div>
+    <div class="msg">Windows installs its own updates (security fixes, features). This opens Windows Update and starts a check.</div>
+  </div>
+  <div class="card">
+    <h2>Graphics driver</h2>
+    <div id="uGpu" class="msg">Reading...</div>
+    <div class="msg">New GPU drivers often give better game performance and fix crashes. Download from the maker's site and run the installer. A restart may be needed.</div>
+  </div>
+  <div class="card">
+    <h2>Apps</h2>
+    <div class="row" style="align-items:center"><button id="uApps">Check my apps for updates</button><button class="ghost hidden" id="uAll">Update all</button></div>
+    <div id="uAppsBox" class="msg">Uses Windows' built-in app updater (winget). Only apps installed through it or known to it are listed.</div>
+  </div>
+</main>
+
+<dialog id="dlg">
+  <h2>Settings</h2>
+  <label>Gemini API key</label>
+  <div id="keyState" class="keystate"></div>
+  <input id="key" type="password" placeholder="Paste a new key here (leave empty to keep the saved key)" autocomplete="off">
+  <div class="row" style="margin-top:6px"><button class="ghost" id="btnTestKey" type="button">Test key</button></div>
+  <div class="msg" id="keyMsg"></div>
+  <label>AI model</label><input id="model">
+  <label>Store country code</label><input id="country" maxlength="2">
+  <label class="chk"><input type="checkbox" id="chkAuto"> Auto-detect games in my browser (Epic, Steam, requirement searches)</label>
+  <label class="chk"><input type="checkbox" id="chkAutoCheck"> Check my PC automatically when a game is found</label>
+  <label class="chk"><input type="checkbox" id="chkSteam"> Detect games in the Steam app</label>
+  <div class="row" style="margin-top:6px"><button class="ghost" id="btnSteam" type="button">Create Steam shortcut</button></div>
+  <div class="msg" id="steamMsg">Steam must be opened from this shortcut. It turns on Steam's local debug port (localhost only).</div>
+  <label class="chk"><input type="checkbox" id="chkClip"> Also watch copied text (off = safer)</label>
+  <label class="chk"><input type="checkbox" id="chkStartup"> Start with Windows</label>
+  <div class="row" style="margin-top:14px;justify-content:flex-end">
+    <button class="ghost" id="btnClose">Cancel</button><button id="btnSave">Save</button>
+  </div>
+</dialog>
+<script src="renderer.js"></script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+const { contextBridge, ipcRenderer } = require('electron');
+// Electron adds "Error invoking remote method 'x': Error: " in front of every failure message; remove it.
+const inv = (...a) => inv(...a).catch(e => {
+  throw new Error(String((e && e.message) || e).replace(/^Error invoking remote method '[^']*':\s*(?:Error:\s*)?/, ''));
+});
+contextBridge.exposeInMainWorld('api', {
+  getSettings: () => inv('settings:get'),
+  setSettings: s => inv('settings:set', s),
+  detectSpecs: () => inv('specs:detect'),
+  search: q => inv('epic:search', q),
+  requirements: (id, hint) => inv('epic:requirements', id, hint),
+  openStore: id => inv('open:store', id),
+  analyze: p => inv('ai:analyze', p),
+  steamShortcut: () => inv('steam:shortcut'),
+  isAdmin: () => inv('cleaner:admin'),
+  cleanScan: () => inv('cleaner:scan'),
+  cleanRun: p => inv('cleaner:clean', p),
+  cleanForce: () => inv('cleaner:force'),
+  relaunchAdmin: () => inv('cleaner:relaunchAdmin'),
+  openStartup: () => inv('opt:startup'),
+  setPower: m => inv('opt:power', m),
+  healthSensors: () => inv('health:sensors'),
+  healthDrives: () => inv('health:drives'),
+  healthCheck: () => inv('health:check'),
+  testCpu: s => inv('test:cpu', s),
+  testGpu: s => inv('test:gpu', s),
+  testDisk: () => inv('test:disk'),
+  testRam: () => inv('test:ram'),
+  testStop: () => inv('test:stop'),
+  memDiag: () => inv('test:memdiag'),
+  openLhm: () => inv('sensors:openLhm'),
+  onTestProgress: cb => ipcRenderer.on('test:progress', (_, d) => cb(d)),
+  gameState: () => inv('game:state'),
+  gameToggle: on => inv('game:toggle', on),
+  gameApps: () => inv('game:apps'),
+  gameClose: p => inv('game:close', p),
+  gameAutoBoost: v => inv('game:autoBoost', v),
+  onGameChanged: cb => ipcRenderer.on('game:changed', () => cb()),
+  testKey: k => inv('ai:testKey', k),
+  openLink: k => inv('link:open', k),
+  restartPc: () => inv('pc:restart'),
+  updatesApps: () => inv('updates:apps'),
+  updatesInstall: id => inv('updates:install', id),
+  updatesGpu: () => inv('updates:gpu'),
+  focusWindow: () => inv('win:focus'),
+  onAutoGame: cb => ipcRenderer.on('auto:game', (_, d) => cb(d)),
+  onStatus: cb => ipcRenderer.on('auto:status', (_, t) => cb(t))
+});
