@@ -1,11 +1,11 @@
 {
   "name": "epic-spec-checker",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "description": "Auto-detects games you look at and checks them against your PC",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "build": "electron-builder --win"
+    "build": "electron-builder --win -c.win.signAndEditExecutable=false"
   },
   "dependencies": {
     "systeminformation": "^5.23.0"
