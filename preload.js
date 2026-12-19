@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 // Electron adds "Error invoking remote method 'x': Error: " in front of every failure message; remove it.
-const inv = (...a) => inv(...a).catch(e => {
+const inv = (...a) => ipcRenderer.invoke(...a).catch(e => {
   throw new Error(String((e && e.message) || e).replace(/^Error invoking remote method '[^']*':\s*(?:Error:\s*)?/, ''));
 });
 contextBridge.exposeInMainWorld('api', {

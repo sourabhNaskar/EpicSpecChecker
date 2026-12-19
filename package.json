@@ -1,6 +1,6 @@
 {
   "name": "epic-spec-checker",
-  "version": "1.5.3",
+  "version": "1.5.4",
   "description": "Auto-detects games you look at and checks them against your PC",
   "main": "main.js",
   "scripts": {
