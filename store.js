@@ -145,7 +145,8 @@ function createStore({ fetchFn, UA, getCountry }) {
     }
     const top = items[0];
     const sc = top ? similarity(name, top.title) : 0;
-    const suggestion = top && normT(top.title) !== normT(name) && sc >= 0.5 && (fuzzy || sc < 0.9) ? top : null;
+    const squash = t => normT(t).replace(/ /g, '');
+    const suggestion = top && squash(top.title) !== squash(name) && sc >= 0.5 && (fuzzy || sc < 0.9) ? top : null;
     return { items: items.slice(0, 12), notes, suggestion };
   }
 
