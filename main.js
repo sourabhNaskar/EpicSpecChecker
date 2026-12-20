@@ -87,11 +87,16 @@ function applyStartup() {
 }
 
 /* ---------- Settings ---------- */
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-flash-latest'];
+// Old saved names (1.x / 2.x) were retired by Google for new keys, so ignore them.
+const getModel = () => { const m = (loadSettings().model || '').trim(); return !m || /^gemini-(1|2)\./.test(m) ? DEFAULT_MODEL : m; };
+
 ipcMain.handle('settings:get', () => {
   const s = loadSettings(), key = getKey();
   return { hasKey: !!key, keyLast4: key ? key.slice(-4) : '', keyStored: s.apiKey ? (s.enc ? 'encrypted' : 'plain') : '',
            settingsFile: settingsPath,
-           model: s.model || 'gemini-2.5-flash', country: s.country || 'IN',
+           model: getModel(), country: s.country || 'IN',
            autoDetect: s.autoDetect !== false, watchClipboard: !!s.watchClipboard,
            autoCheck: s.autoCheck !== false, startup: !!s.startup, steamWatch: !!s.steamWatch };
 });
@@ -166,9 +171,9 @@ ipcMain.handle('epic:search', async (_, name) => {
   const r = await store.search(name);
   if (!r.items.length && getKey()) { // still nothing: ask the AI to fix the spelling
     try {
-      const body = await callGemini(getKey(), loadSettings().model || 'gemini-2.5-flash', {
+      const body = await callAI(getKey(), {
         contents: [{ parts: [{ text: `A person typed this PC game name with possible spelling mistakes: "${name}". Reply ONLY with JSON {"corrected":"the most likely real game title"}.` }] }],
-        generationConfig: { temperature: 0, responseMimeType: 'application/json' } });
+        generationConfig: { responseMimeType: 'application/json' } });
       const t = (body?.candidates?.[0]?.content?.parts || []).map(p => p.text).join('');
       const fixed = String(JSON.parse(t.replace(/^```json\s*|```$/gim, '')).corrected || '').slice(0, 100);
       if (fixed && norm(fixed) !== norm(name)) {
@@ -186,7 +191,6 @@ ipcMain.handle('open:store', (_, id) => { const u = storeUrl(id); if (!u) return
 ipcMain.handle('ai:analyze', async (_, { game, requirements, specs }) => {
   const key = getKey();
   if (!key) throw new Error('Add your Gemini API key in Settings first.');
-  const model = loadSettings().model || 'gemini-2.5-flash';
 
   const prompt = `You are a PC gaming hardware expert. Compare the player's PC with the game's requirements.
 Game: ${game}
@@ -210,14 +214,31 @@ Reply ONLY with JSON in this exact shape:
 }
 Be honest when unsure. If the store gave no requirements, say so and judge from general knowledge of the game.`;
 
-  const body = await callGemini(key, model, { contents: [{ parts: [{ text: prompt }] }],
-    generationConfig: { temperature: 0.2, responseMimeType: 'application/json' } });
+  const body = await callAI(key, { contents: [{ parts: [{ text: prompt }] }],
+    generationConfig: { responseMimeType: 'application/json' } });
   let text = body?.candidates?.[0]?.content?.parts?.map(p => p.text).join('') || '';
   text = text.replace(/^```json\s*|^```\s*|```$/gim, '').trim();
   try { return JSON.parse(text); }
   catch { throw new Error('AI returned an unreadable answer. Try again.'); }
 });
 
+// Tries the chosen model, then others if Google says the model is retired/unknown. Remembers the one that works.
+async function callAI(key, payload) {
+  const first = getModel();
+  const list = [first, ...FALLBACK_MODELS.filter(m => m !== first)];
+  let lastErr;
+  for (const m of list) {
+    try {
+      const body = await callGemini(key, m, payload);
+      if (m !== first) { try { const st = loadSettings(); st.model = m; saveSettings(st); } catch {} }
+      return body;
+    } catch (e) {
+      lastErr = e;
+      if (!/no longer available|not found|not supported|is not available|deprecated|HTTP 404/i.test(e.message)) throw e;
+    }
+  }
+  throw lastErr;
+}
 async function callGemini(key, model, payload) {
   let r;
   try {
@@ -234,7 +255,7 @@ ipcMain.handle('ai:testKey', async (_, typed) => {
   const key = (typeof typed === 'string' && typed.trim()) || getKey();
   if (!key) return { ok: false, msg: 'No key saved yet.' };
   try {
-    await callGemini(key, loadSettings().model || 'gemini-2.5-flash', { contents: [{ parts: [{ text: 'Reply with the word OK.' }] }], generationConfig: { maxOutputTokens: 20 } });
+    await callAI(key, { contents: [{ parts: [{ text: 'Reply with the word OK.' }] }], generationConfig: { maxOutputTokens: 20 } });
     return { ok: true, msg: 'Connected. The key works.' };
   } catch (e) { return { ok: false, msg: e.message }; }
 });
